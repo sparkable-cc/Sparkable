@@ -1,8 +1,7 @@
-import {type AtpAgent} from '@atproto/api'
-import {app} from '@bsky/sdk/lexicons'
+import {type Client} from '@atproto/lex'
+import {app, com} from '@bsky/sdk/lexicons'
 import {main as reactionRecord} from '@sparkable/prosocial-contract'
 
-import {createLexClient} from '#/lib/lexClient'
 import {
   createReactionWithSpark,
   deleteReactionWithSpark,
@@ -21,21 +20,18 @@ jest.mock(
 )
 jest.mock(
   '@bsky/sdk/lexicons',
-  () => ({app: {bsky: {feed: {like: {main: {nsid: 'app.bsky.feed.like'}}}}}}),
+  () => ({
+    app: {bsky: {feed: {like: {main: {nsid: 'app.bsky.feed.like'}}}}},
+    com: {atproto: {repo: {applyWrites: {main: {nsid: 'applyWrites'}}}}},
+  }),
   {virtual: true},
 )
-jest.mock('#/lib/lexClient', () => ({createLexClient: jest.fn()}))
 
 const subject = {
   uri: 'at://did:plc:author/app.bsky.feed.post/post1',
   cid: 'bafytestpost',
 }
 const likeUri = 'at://did:plc:viewer/app.bsky.feed.like/like1'
-const agent = {
-  did: 'did:plc:viewer',
-  fetchHandler: jest.fn(),
-} as unknown as AtpAgent
-
 function makeClient(results: unknown[] = []) {
   const create = jest.fn((lexicon, value, options) => ({
     kind: 'create',
@@ -56,12 +52,14 @@ function makeClient(results: unknown[] = []) {
       }),
   )
   const put = jest.fn(() => Promise.resolve(undefined))
-  jest
-    .mocked(createLexClient)
-    .mockReturnValue({applyWrites, put} as unknown as ReturnType<
-      typeof createLexClient
-    >)
-  return {applyWrites, create, del, put}
+  const xrpc = jest.fn(() => Promise.resolve({body: {results}}))
+  const client = {
+    applyWrites,
+    put,
+    xrpc,
+    assertDid: 'did:plc:viewer',
+  } as unknown as Client
+  return {client, applyWrites, create, del, put, xrpc}
 }
 
 beforeEach(() => jest.clearAllMocks())
@@ -71,7 +69,11 @@ describe('prosocial repository writes', () => {
     const client = makeClient([{uri: likeUri}])
 
     await expect(
-      createReactionWithSpark({agent, subject, reactionType: 'insight'}),
+      createReactionWithSpark({
+        client: client.client,
+        subject,
+        reactionType: 'insight',
+      }),
     ).resolves.toEqual({likeUri})
 
     expect(client.applyWrites).toHaveBeenCalledTimes(1)
@@ -91,7 +93,11 @@ describe('prosocial repository writes', () => {
   it('changes the deterministic reaction record without writing a Spark', async () => {
     const client = makeClient()
 
-    await putReaction({agent, subject, reactionType: 'compassion'})
+    await putReaction({
+      client: client.client,
+      subject,
+      reactionType: 'compassion',
+    })
 
     expect(client.put).toHaveBeenCalledWith(
       reactionRecord,
@@ -107,7 +113,11 @@ describe('prosocial repository writes', () => {
     ])
 
     await expect(
-      createReactionWithSpark({agent, subject, reactionType: 'insight'}),
+      createReactionWithSpark({
+        client: client.client,
+        subject,
+        reactionType: 'insight',
+      }),
     ).rejects.toThrow('Spark record was created but its URI was not returned')
     expect(client.applyWrites).toHaveBeenCalledTimes(1)
   })
@@ -115,15 +125,35 @@ describe('prosocial repository writes', () => {
   it('deletes the reaction and its Spark in one commit', async () => {
     const client = makeClient()
 
-    await deleteReactionWithSpark({agent, subjectUri: subject.uri, likeUri})
+    await deleteReactionWithSpark({
+      client: client.client,
+      subjectUri: subject.uri,
+      likeUri,
+    })
 
-    expect(client.applyWrites).toHaveBeenCalledTimes(1)
-    expect(client.del).toHaveBeenNthCalledWith(1, reactionRecord, {
-      rkey: 'reaction-key',
-    })
-    expect(client.del).toHaveBeenNthCalledWith(2, app.bsky.feed.like.main, {
-      rkey: 'like1',
-    })
+    expect(client.applyWrites).not.toHaveBeenCalled()
+    expect(client.xrpc).toHaveBeenCalledWith(
+      com.atproto.repo.applyWrites.main,
+      {
+        service: null,
+        labelers: null,
+        body: {
+          repo: 'did:plc:viewer',
+          writes: [
+            {
+              $type: 'com.atproto.repo.applyWrites#delete',
+              collection: 'cc.sparkable.feed.reaction',
+              rkey: 'reaction-key',
+            },
+            {
+              $type: 'com.atproto.repo.applyWrites#delete',
+              collection: 'app.bsky.feed.like',
+              rkey: 'like1',
+            },
+          ],
+        },
+      },
+    )
   })
 
   it('rejects a non-Spark URI before sending any write', async () => {
@@ -131,11 +161,12 @@ describe('prosocial repository writes', () => {
 
     await expect(
       deleteReactionWithSpark({
-        agent,
+        client: client.client,
         subjectUri: subject.uri,
         likeUri: 'at://did:plc:viewer/app.bsky.feed.post/post1',
       }),
     ).rejects.toThrow('invalid Spark URI')
     expect(client.applyWrites).not.toHaveBeenCalled()
+    expect(client.xrpc).not.toHaveBeenCalled()
   })
 })

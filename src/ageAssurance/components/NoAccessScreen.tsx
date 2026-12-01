@@ -1,10 +1,13 @@
-import {useCallback, useEffect} from 'react'
+import {useCallback, useEffect, useEffectEvent} from 'react'
 import {Linking, ScrollView, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
+import {BottomSheetOutlet} from '@bsky.app/bottom-sheet'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {BSKY_BIRTHDATE_SETTINGS_URL} from '#/lib/constants'
 import {dateDiff, useGetTimeAgo} from '#/lib/hooks/useTimeAgo'
+import {formatDateTime} from '#/lib/strings/time'
+import {toNiceHostingUrl} from '#/lib/strings/url-helpers'
 import {useIsBirthdateUpdateAllowed} from '#/state/birthdate'
 import {useSession, useSessionApi} from '#/state/session'
 import {Logo} from '#/view/icons/Logo'
@@ -27,7 +30,6 @@ import {Loader} from '#/components/Loader'
 import {Outlet as PortalOutlet} from '#/components/Portal'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
-import {BottomSheetOutlet} from '#/../modules/bottom-sheet'
 import {useAgeAssurance} from '#/ageAssurance'
 import {DeviceSignalsNotice} from '#/ageAssurance/components/DeviceSignalsNotice'
 import {
@@ -63,14 +65,16 @@ export function NoAccessScreen() {
   const {logoutCurrentAccount} = useSessionApi()
   const {currentAccount} = useSession()
   const isOAuthAccount = currentAccount?.authMethod === 'oauth'
+  const accountProvider = currentAccount?.pdsUrl
+    ? toNiceHostingUrl(currentAccount.pdsUrl)
+    : 'your account provider'
   const otherRequiredData = useOtherRequiredDataQuery()
 
   /*
-   * OAuth users set their birthdate on Bluesky in another tab, so nothing in
-   * this app knows it changed. The query holding `declaredAge` is cached in a
-   * persisted client and would not refetch on its own. Re-check whenever the
-   * user comes back to the tab, so returning from Bluesky clears the gate
-   * without a manual reload.
+   * OAuth users set their birthdate using their account in another tab, so
+   * nothing in this app knows it changed. The query holding `declaredAge` is
+   * cached in a persisted client and would not refetch on its own. Re-check
+   * whenever the user comes back to the tab.
    */
   useEffect(() => {
     if (!IS_WEB || !isOAuthAccount) return
@@ -106,7 +110,7 @@ export function NoAccessScreen() {
   const geolocationString = createGeolocationString(geolocation, i18n.locale)
   const isUsingGPS = !!geolocation.deviceGeolocation?.countryCode && IS_NATIVE
 
-  useEffect(() => {
+  const onShown = useEffectEvent(() => {
     // just counting overall hits here
     ax.metric(`blockedGeoOverlay:shown`, {})
     ax.metric(`ageAssurance:noAccessScreen:shown`, {
@@ -115,8 +119,10 @@ export function NoAccessScreen() {
       hasDeclaredAge,
       canUpdateBirthday,
     })
-    // TODO This can be cleaned up with useEffectEvent once we're on 19.2
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })
+
+  useEffect(() => {
+    onShown()
   }, [])
 
   const onPressLogout = useCallback(() => {
@@ -241,7 +247,8 @@ export function NoAccessScreen() {
                                   })}
                                   style={[textStyles]}>
                                   <Trans>
-                                    Tap here to update your location with GPS.
+                                    Tap here to update your approximate location
+                                    via GPS.
                                   </Trans>
                                 </SimpleInlineLinkText>
                                 <DeviceLocationRequestDialog
@@ -312,37 +319,43 @@ export function NoAccessScreen() {
                       data will be kept private.
                     </Trans>
                   </Text>
-                  <Text style={[textStyles]}>
-                    <Trans>
-                      Set your birthdate below and we'll get you back to posting
-                      and exploring in no time!
-                    </Trans>
-                  </Text>
+                  {!isOAuthAccount && (
+                    <Text style={[textStyles]}>
+                      <Trans>
+                        Set your birthdate below and we'll get you back to
+                        posting and exploring in no time!
+                      </Trans>
+                    </Text>
+                  )}
                   {isOAuthAccount ? (
                     /*
                      * OAuth sessions run on the `transition:generic` scope,
                      * which the PDS treats like an app password - it refuses
                      * writes to personalDetailsPref. So the birthdate has to
-                     * be set on Bluesky, where the account lives, and we read
-                     * it back afterwards.
+                     * be set with a full account session. Bluesky's account
+                     * settings provide that flow, including for custom PDSes.
                      */
                     <>
                       <Text style={[textStyles]}>
                         <Trans>
-                          Because you signed in with Bluesky, your birthdate is
-                          set on your Bluesky account. Add it there, then come
-                          back and refresh this page.
+                          Your account is hosted by {accountProvider}. Sparkable
+                          cannot update your birthdate through this sign-in
+                          session. Open Bluesky with this same AT Protocol
+                          account, choose {accountProvider} as the hosting
+                          provider if asked, and add your birthdate in account
+                          settings. Then return to Sparkable and refresh this
+                          page.
                         </Trans>
                       </Text>
                       <Button
                         color="primary"
                         size="large"
-                        label={l`Open Bluesky settings to add your birthdate`}
+                        label={l`Open Bluesky account settings to add your birthdate`}
                         onPress={() => {
                           void Linking.openURL(BSKY_BIRTHDATE_SETTINGS_URL)
                         }}>
                         <ButtonText>
-                          <Trans>Add your birthdate on Bluesky</Trans>
+                          <Trans>Open Bluesky account settings</Trans>
                         </ButtonText>
                       </Button>
                     </>
@@ -496,7 +509,7 @@ function AccessSection() {
               ) : lastInitiatedAt && timeAgo && diff ? (
                 <Text
                   style={[a.text_sm, a.italic, t.atoms.text_contrast_medium]}
-                  title={i18n.date(lastInitiatedAt, {
+                  title={formatDateTime(i18n, lastInitiatedAt, {
                     dateStyle: 'medium',
                     timeStyle: 'medium',
                   })}>
