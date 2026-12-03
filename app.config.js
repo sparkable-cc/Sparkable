@@ -368,8 +368,8 @@ module.exports = function (_config) {
               [
                 '@sentry/react-native/expo',
                 {
-                  organization: 'blueskyweb',
-                  project: 'app',
+                  organization: process.env.SENTRY_ORG || 'sparkable',
+                  project: process.env.SENTRY_PROJECT || '4512362450780240',
                   url: 'https://sentry.io',
                   experimental_android: {
                     enableAndroidGradlePlugin: true,
