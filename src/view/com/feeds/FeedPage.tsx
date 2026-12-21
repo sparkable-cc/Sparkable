@@ -37,6 +37,7 @@ import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
+import {FeedRatingsBanner} from '#/features/feedRatings/Controls'
 import {
   isFollowingV2Eligible,
   isFollowingV2HomeDotEnabled,
@@ -165,6 +166,7 @@ export function FeedPage({
             headerOffset={headerOffset}
             savedFeedConfig={savedFeedConfig}
             isVideoFeed={isVideoFeed}
+            ListHeaderComponent={FeedRatingsBanner}
           />
         </FeedFeedbackProvider>
       </MainScrollProvider>

@@ -5,6 +5,7 @@ import {type ModerationOpts} from '@bsky/sdk/moderation'
 import {useHiddenPosts, useLabelDefinitions} from '#/state/preferences'
 import {DEFAULT_LOGGED_OUT_LABEL_PREFERENCES} from '#/state/queries/preferences/const'
 import {useSession} from '#/state/session'
+import {useFeedRatingsHiddenPosts} from '#/features/feedRatings/storage'
 import {usePreferencesQuery} from '../queries/preferences'
 
 export const moderationOptsContext = createContext<ModerationOpts | undefined>(
@@ -40,6 +41,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
   const hiddenPosts = useHiddenPosts() // TODO move this into pds-stored prefs
 
   const userDid = currentAccount?.did
+  const feedRatingsHiddenPosts = useFeedRatingsHiddenPosts(userDid)
   const moderationPrefs = prefs.data?.moderationPrefs
   const value = useMemo<ModerationOpts | undefined>(() => {
     if (!moderationPrefs) {
@@ -56,15 +58,22 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
               labels: DEFAULT_LOGGED_OUT_LABEL_PREFERENCES,
             })),
         /*
-         * `hiddenPosts` comes from persisted storage typed as plain `string`,
-         * so brand it to the SDK's `AtUriString` slot.
+         * Both device stores hold plain strings. Brand them for the SDK.
          */
-        hiddenPosts: (hiddenPosts ||
-          []) as ModerationOpts['prefs']['hiddenPosts'],
+        hiddenPosts: [
+          ...(hiddenPosts || []),
+          ...feedRatingsHiddenPosts,
+        ] as ModerationOpts['prefs']['hiddenPosts'],
       },
       labelDefs,
     }
-  }, [userDid, labelDefs, moderationPrefs, hiddenPosts])
+  }, [
+    userDid,
+    labelDefs,
+    moderationPrefs,
+    hiddenPosts,
+    feedRatingsHiddenPosts,
+  ])
 
   return (
     <moderationOptsContext.Provider value={value}>
