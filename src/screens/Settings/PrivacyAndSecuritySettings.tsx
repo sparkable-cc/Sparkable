@@ -10,13 +10,17 @@ import {useSession} from '#/state/session'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {atoms as a, useTheme} from '#/alf'
 import * as Admonition from '#/components/Admonition'
+import {useDialogControl} from '#/components/Dialog'
 import {BellRinging_Stroke2_Corner0_Rounded as BellRingingIcon} from '#/components/icons/BellRinging'
 import {EyeSlash_Stroke2_Corner0_Rounded as EyeSlashIcon} from '#/components/icons/EyeSlash'
 import {Key_Stroke2_Corner2_Rounded as KeyIcon} from '#/components/icons/Key'
 import {MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlassIcon} from '#/components/icons/MagnifyingGlass'
+import {RaisingHand4Finger_Stroke2_Corner2_Rounded as HandIcon} from '#/components/icons/RaisingHand'
 import {ShieldCheck_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/icons/Shield'
 import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
+import {FeedRatingsDialog} from '#/features/feedRatings/Controls'
+import {feedRatingsPreview} from '#/features/feedRatings/storage'
 import {type app} from '#/lexicons'
 import {AlgoVisibilityOptOut} from './components/AlgoVisibilityOptOut'
 import {Email2FAToggle} from './components/Email2FAToggle'
@@ -32,6 +36,8 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
   const t = useTheme()
   const {data: appPasswords} = useAppPasswordsQuery()
   const {currentAccount} = useSession()
+  const feedRatingsControl = useDialogControl()
+  const showFeedRatings = feedRatingsPreview && Boolean(currentAccount)
   const {
     data: notificationDeclaration,
     isPending,
@@ -103,6 +109,17 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
             />
           </SettingsList.LinkItem>
           <SettingsList.Divider />
+          {showFeedRatings && (
+            <SettingsList.PressableItem
+              label={_(msg`Sparkable feed ratings`)}
+              onPress={() => feedRatingsControl.open()}>
+              <SettingsList.ItemIcon icon={HandIcon} />
+              <SettingsList.ItemText>
+                <Trans>Sparkable feed ratings</Trans>
+              </SettingsList.ItemText>
+              <SettingsList.Chevron />
+            </SettingsList.PressableItem>
+          )}
           <SettingsList.Item style={[a.align_start]}>
             <SettingsList.ItemIcon icon={MagnifyingGlassIcon} />
             <AlgoVisibilityOptOut />
@@ -139,6 +156,7 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
           </SettingsList.Item>
         </SettingsList.Container>
       </Layout.Content>
+      {showFeedRatings && <FeedRatingsDialog control={feedRatingsControl} />}
     </Layout.Screen>
   )
 }

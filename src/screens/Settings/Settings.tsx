@@ -74,8 +74,6 @@ import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_INTERNAL, IS_IOS, IS_NATIVE} from '#/env'
-import {FeedRatingsDialog} from '#/features/feedRatings/Controls'
-import {feedRatingsPreview} from '#/features/feedRatings/storage'
 import {useActorStatus} from '#/features/liveNow'
 import {type app} from '#/lexicons'
 import {device, useStorage} from '#/storage'
@@ -91,7 +89,6 @@ export function SettingsScreen({}: Props) {
   const {logoutEveryAccount} = useSessionApi()
   const {accounts, currentAccount} = useSession()
   const switchAccountControl = useDialogControl()
-  const feedRatingsControl = useDialogControl()
   const signOutPromptControl = Prompt.usePromptControl()
   const {data: profile} = useProfileQuery({did: currentAccount?.did})
   const {data: otherProfiles} = useProfilesQuery({
@@ -186,17 +183,6 @@ export function SettingsScreen({}: Props) {
             <AddAccountRow />
           )}
           <SettingsList.Divider />
-          {feedRatingsPreview && currentAccount && (
-            <SettingsList.PressableItem
-              label={l`Sparkable feed ratings`}
-              onPress={() => feedRatingsControl.open()}>
-              <SettingsList.ItemIcon icon={HandIcon} />
-              <SettingsList.ItemText>
-                <Trans>Sparkable feed ratings</Trans>
-              </SettingsList.ItemText>
-              <SettingsList.Chevron />
-            </SettingsList.PressableItem>
-          )}
           <SettingsList.LinkItem to="/settings/account" label={l`Account`}>
             <SettingsList.ItemIcon icon={PersonIcon} />
             <SettingsList.ItemText>
@@ -346,9 +332,6 @@ export function SettingsScreen({}: Props) {
       />
 
       <SwitchAccountDialog control={switchAccountControl} />
-      {feedRatingsPreview && currentAccount && (
-        <FeedRatingsDialog control={feedRatingsControl} />
-      )}
     </Layout.Screen>
   )
 }
