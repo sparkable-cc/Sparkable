@@ -53,17 +53,17 @@ function AgreementCopy() {
   )
 }
 
-function AgreementButton({post = false}: {post?: boolean}) {
+function AgreementButton({
+  post = false,
+  size = 'medium',
+}: {
+  post?: boolean
+  size?: 'small' | 'medium'
+}) {
   const {t} = useLingui()
   const label = post ? t`Agree and mark Not helpful` : t`Agree`
   return (
-    <Button
-      label={label}
-      size="medium"
-      shape="round"
-      variant="solid"
-      color="primary"
-      disabled>
+    <Button label={label} size={size} color="primary" disabled>
       <ButtonText>{label}</ButtonText>
     </Button>
   )
@@ -192,7 +192,7 @@ export function FeedRatingsDialog({
           <Trans>Rating is unavailable in this preview.</Trans>
         </Text>
         <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-          <AgreementButton post={Boolean(postUri)} />
+          <AgreementButton post={Boolean(postUri)} size="small" />
           {postUri && (
             <Button
               label={t`Hide on this device`}
