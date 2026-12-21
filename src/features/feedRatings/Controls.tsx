@@ -6,7 +6,8 @@ import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
-import {Link} from '#/components/Link'
+import {Spark_Filled_Stroke2_Corner0_Rounded as SparkIcon} from '#/components/icons/Spark'
+import {InlineLinkText} from '#/components/Link'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {
@@ -18,6 +19,11 @@ import {
 
 function AgreementCopy() {
   const {t} = useLingui()
+  const points = [
+    t`We show only which posts were chosen, never your taps or scrolling.`,
+    t`What we keep is stored under a code, not your account, and deleted within 90 days.`,
+    t`To compare ratings, we estimate where you stand, which can include politics. We never save it.`,
+  ]
   return (
     <View style={[a.gap_sm]}>
       <Text style={[a.text_md, a.leading_snug]}>
@@ -27,19 +33,22 @@ function AgreementCopy() {
           with different perspectives both value.
         </Trans>
       </Text>
+      <View role="list" style={[a.gap_xs]}>
+        {points.map(point => (
+          <View key={point} role="listitem" style={[a.flex_row, a.gap_sm]}>
+            <Text aria-hidden style={[a.text_md, a.leading_snug]}>
+              {'\u2022'}
+            </Text>
+            <Text style={[a.flex_1, a.text_md, a.leading_snug]}>{point}</Text>
+          </View>
+        ))}
+      </View>
       <Text style={[a.text_md, a.leading_snug]}>
-        <Trans>
-          We never show what you rated, only which posts were chosen. What we
-          keep is stored under a code and deleted within 90 days. To compare
-          ratings, we estimate where you stand, including on politics. We never
-          save it. You can stop and delete your ratings in Settings.
-        </Trans>
-      </Text>
-      <Link to={webLinks.privacy} label={t`Privacy policy`}>
-        <Text style={[a.text_md, a.underline]}>
+        <Trans>Stop and delete anytime in Settings.</Trans>{' '}
+        <InlineLinkText to={webLinks.privacy} label={t`Privacy policy`}>
           <Trans>Privacy policy</Trans>
-        </Text>
-      </Link>
+        </InlineLinkText>
+      </Text>
     </View>
   )
 }
@@ -48,7 +57,13 @@ function AgreementButton({post = false}: {post?: boolean}) {
   const {t} = useLingui()
   const label = post ? t`Agree and mark Not helpful` : t`Agree`
   return (
-    <Button label={label} size="small" variant="solid" color="primary" disabled>
+    <Button
+      label={label}
+      size="medium"
+      shape="round"
+      variant="solid"
+      color="primary"
+      disabled>
       <ButtonText>{label}</ButtonText>
     </Button>
   )
@@ -70,29 +85,65 @@ function Banner({did}: {did: string}) {
   const theme = useTheme()
   const dismissed = useFeedRatingsBannerDismissed(did)
   if (dismissed) return null
+  const light = theme.name === 'light'
   return (
     <View
-      style={[a.p_lg, a.gap_md, a.border_b, theme.atoms.border_contrast_low]}>
-      <Text style={[a.text_lg, a.font_bold]}>
-        <Trans>Help choose the Sparkable feed</Trans>
-      </Text>
+      style={[
+        a.mx_sm,
+        a.my_sm,
+        a.p_lg,
+        a.gap_md,
+        a.border,
+        light ? null : theme.atoms.bg_contrast_25,
+        light ? null : theme.atoms.border_contrast_low,
+        {
+          borderRadius: 24,
+          ...(light && {
+            backgroundColor: theme.palette.primary_25,
+            borderColor: theme.palette.primary_100,
+          }),
+        },
+      ]}>
+      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+        <View
+          aria-hidden
+          style={[
+            a.align_center,
+            a.justify_center,
+            a.rounded_full,
+            {
+              width: 36,
+              height: 36,
+              backgroundColor: light
+                ? theme.palette.primary_50
+                : theme.atoms.bg_contrast_100.backgroundColor,
+            },
+          ]}>
+          <SparkIcon width={16} fill={theme.palette.primary_500} />
+        </View>
+        <Text
+          accessibilityRole="header"
+          style={[a.flex_1, a.text_lg, a.font_bold]}>
+          <Trans>Help choose the Sparkable feed</Trans>
+        </Text>
+      </View>
       <AgreementCopy />
-      <Text style={[a.text_sm, theme.atoms.text_contrast_medium]}>
-        <Trans>Rating is unavailable in this preview.</Trans>
-      </Text>
-      <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+      <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_sm]}>
         <AgreementButton />
         <Button
           label={t`Not now`}
-          size="small"
-          variant="outline"
-          color="secondary"
+          size="medium"
+          variant="ghost"
+          color="primary"
           onPress={() => dismissFeedRatingsBanner(did)}>
-          <ButtonText>
+          <ButtonText style={[a.underline]}>
             <Trans>Not now</Trans>
           </ButtonText>
         </Button>
       </View>
+      <Text style={[a.text_sm, theme.atoms.text_contrast_medium]}>
+        <Trans>Rating is unavailable in this preview.</Trans>
+      </Text>
     </View>
   )
 }
