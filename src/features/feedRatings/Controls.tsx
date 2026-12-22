@@ -11,6 +11,11 @@ import {InlineLinkText} from '#/components/Link'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {
+  feedRatingsConnected,
+  useFeedRatingsAgreementQuery,
+  useFeedRatingsMutation,
+} from '#/features/feedRatings/api'
+import {
   dismissFeedRatingsBanner,
   feedRatingsPreview,
   hideFeedRatingsPost,
@@ -56,17 +61,84 @@ function AgreementCopy() {
 function AgreementButton({
   post = false,
   size = 'medium',
+  pending = false,
+  onPress,
 }: {
   post?: boolean
   size?: 'small' | 'medium'
+  pending?: boolean
+  onPress: () => void
 }) {
   const {t} = useLingui()
   const label = post ? t`Agree and mark Not helpful` : t`Agree`
   return (
-    <Button label={label} size={size} color="primary" disabled>
+    <Button
+      label={label}
+      size={size}
+      color="primary"
+      disabled={!feedRatingsConnected || pending}
+      onPress={onPress}>
       <ButtonText>{label}</ButtonText>
     </Button>
   )
+}
+
+function PreviewNotice() {
+  const theme = useTheme()
+  if (feedRatingsConnected) return null
+  return (
+    <Text style={[a.text_sm, theme.atoms.text_contrast_medium]}>
+      <Trans>Rating is unavailable in this preview.</Trans>
+    </Text>
+  )
+}
+
+function showSaveError(message: string) {
+  Toast.show(message, {type: 'error'})
+}
+
+/**
+ * Hides a post on this device and marks it Not helpful. Pass `consent` when
+ * the reader agrees in the same step, so both are sent together.
+ */
+export function useMarkNotHelpful() {
+  const {t} = useLingui()
+  const {currentAccount} = useSession()
+  const {mutateAsync} = useFeedRatingsMutation()
+
+  return async function markNotHelpful(
+    postUri: string,
+    {consent = false}: {consent?: boolean} = {},
+  ) {
+    if (!currentAccount) return false
+    try {
+      await mutateAsync([
+        ...(consent ? [{kind: 'consent' as const}] : []),
+        {kind: 'notHelpful', post: postUri},
+      ])
+    } catch {
+      showSaveError(t`Couldn’t mark this post Not helpful. Try again.`)
+      return false
+    }
+    const unhide = hideFeedRatingsPost(currentAccount.did, postUri)
+    function undo() {
+      unhide()
+      mutateAsync([{kind: 'clear', post: postUri}]).catch(() => {
+        showSaveError(t`Couldn’t undo Not helpful. Try again.`)
+      })
+    }
+    Toast.show(
+      <Toast.Outer>
+        <Toast.Text>
+          <Trans>Marked Not helpful</Trans>
+        </Toast.Text>
+        <Toast.Action label={t`Undo`} onPress={undo}>
+          <Trans>Undo</Trans>
+        </Toast.Action>
+      </Toast.Outer>,
+    )
+    return true
+  }
 }
 
 export function FeedRatingsBanner() {
@@ -84,7 +156,24 @@ function Banner({did}: {did: string}) {
   const {t} = useLingui()
   const theme = useTheme()
   const dismissed = useFeedRatingsBannerDismissed(did)
+  const {data: agreed} = useFeedRatingsAgreementQuery()
+  const {mutate, isPending} = useFeedRatingsMutation()
   if (dismissed) return null
+  // Wait for the answer rather than flash the banner at readers who agreed.
+  if (feedRatingsConnected && agreed !== false) return null
+
+  function agree() {
+    mutate([{kind: 'consent'}], {
+      onSuccess: () =>
+        Toast.show(
+          t`Thanks. Your ratings now help choose the Sparkable feed.`,
+          {
+            type: 'success',
+          },
+        ),
+      onError: () => showSaveError(t`Couldn’t save your agreement. Try again.`),
+    })
+  }
   const light = theme.name === 'light'
   return (
     <View
@@ -129,7 +218,7 @@ function Banner({did}: {did: string}) {
       </View>
       <AgreementCopy />
       <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_sm]}>
-        <AgreementButton />
+        <AgreementButton pending={isPending} onPress={agree} />
         <Button
           label={t`Not now`}
           size="medium"
@@ -141,9 +230,7 @@ function Banner({did}: {did: string}) {
           </ButtonText>
         </Button>
       </View>
-      <Text style={[a.text_sm, theme.atoms.text_contrast_medium]}>
-        <Trans>Rating is unavailable in this preview.</Trans>
-      </Text>
+      <PreviewNotice />
     </View>
   )
 }
@@ -155,69 +242,167 @@ export function FeedRatingsDialog({
   control: ReturnType<typeof Dialog.useDialogControl>
   postUri?: string
 }) {
+  return (
+    <Dialog.Outer control={control}>
+      <DialogInner control={control} postUri={postUri} />
+    </Dialog.Outer>
+  )
+}
+
+function DialogInner({
+  control,
+  postUri,
+}: {
+  control: ReturnType<typeof Dialog.useDialogControl>
+  postUri?: string
+}) {
   const {t} = useLingui()
   const {currentAccount} = useSession()
-  const title = postUri ? t`Not helpful` : t`Help choose the Sparkable feed`
+  const {data: agreed} = useFeedRatingsAgreementQuery()
+  const {mutate, isPending} = useFeedRatingsMutation()
+  const markNotHelpful = useMarkNotHelpful()
+  const managing = !postUri && agreed === true
+  const title = postUri
+    ? t`Not helpful`
+    : managing
+      ? t`Sparkable feed ratings`
+      : t`Help choose the Sparkable feed`
 
   function hide() {
     if (!currentAccount || !postUri) return
     const undo = hideFeedRatingsPost(currentAccount.did, postUri)
-    control.close()
-    Toast.show(
-      <Toast.Outer>
-        <Toast.Text>
-          <Trans>Hidden</Trans>
-        </Toast.Text>
-        <Toast.Action label={t`Undo`} onPress={undo}>
-          <Trans>Undo</Trans>
-        </Toast.Action>
-      </Toast.Outer>,
-    )
+    control.close(() => {
+      Toast.show(
+        <Toast.Outer>
+          <Toast.Text>
+            <Trans>Hidden</Trans>
+          </Toast.Text>
+          <Toast.Action label={t`Undo`} onPress={undo}>
+            <Trans>Undo</Trans>
+          </Toast.Action>
+        </Toast.Outer>,
+      )
+    })
+  }
+
+  function agree() {
+    if (postUri) {
+      // The toast from markNotHelpful must wait for the dialog to close.
+      control.close(() => {
+        void markNotHelpful(postUri, {consent: true})
+      })
+      return
+    }
+    mutate([{kind: 'consent'}], {
+      onSuccess: () =>
+        control.close(() =>
+          Toast.show(
+            t`Thanks. Your ratings now help choose the Sparkable feed.`,
+            {type: 'success'},
+          ),
+        ),
+      onError: () => showSaveError(t`Couldn’t save your agreement. Try again.`),
+    })
+  }
+
+  function withdraw() {
+    mutate([{kind: 'withdraw'}], {
+      onSuccess: () =>
+        control.close(() =>
+          Toast.show(t`Stopped. Your ratings were deleted.`, {
+            type: 'success',
+          }),
+        ),
+      onError: () => showSaveError(t`Couldn’t delete your ratings. Try again.`),
+    })
   }
 
   return (
-    <Dialog.Outer control={control}>
-      <Dialog.ScrollableInner label={title} style={[a.gap_md]}>
-        <Text style={[a.text_xl, a.font_bold]}>{title}</Text>
-        {postUri && (
+    <Dialog.ScrollableInner label={title} style={[a.gap_md]}>
+      <Text style={[a.text_xl, a.font_bold]}>{title}</Text>
+      {managing ? (
+        <>
           <Text style={[a.text_md, a.leading_snug]}>
             <Trans>
-              Hide this post on this device. With your agreement, “Not helpful”
-              also helps decide which posts stay in the Sparkable feed.
+              You agreed to help choose the Sparkable feed. Your Sparks and “Not
+              helpful” taps count toward which posts stay in it.
             </Trans>
           </Text>
-        )}
-        <AgreementCopy />
-        <Text style={[a.text_sm]}>
-          <Trans>Rating is unavailable in this preview.</Trans>
-        </Text>
-        <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-          <AgreementButton post={Boolean(postUri)} size="small" />
-          {postUri && (
+          <Text style={[a.text_md, a.leading_snug]}>
+            <Trans>
+              Stopping deletes your ratings right away. Badges already given
+              stay.
+            </Trans>
+          </Text>
+          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
             <Button
-              label={t`Hide on this device`}
+              label={t`Stop and delete my ratings`}
               size="small"
-              variant="solid"
-              color="secondary"
-              onPress={hide}>
+              color="negative"
+              disabled={isPending}
+              onPress={withdraw}>
               <ButtonText>
-                <Trans>Hide on this device</Trans>
+                <Trans>Stop and delete my ratings</Trans>
               </ButtonText>
             </Button>
+            <Button
+              label={t`Close`}
+              size="small"
+              variant="ghost"
+              color="secondary"
+              onPress={() => control.close()}>
+              <ButtonText>
+                <Trans>Close</Trans>
+              </ButtonText>
+            </Button>
+          </View>
+        </>
+      ) : (
+        <>
+          {postUri && (
+            <Text style={[a.text_md, a.leading_snug]}>
+              <Trans>
+                Hide this post on this device. With your agreement, “Not
+                helpful” also helps decide which posts stay in the Sparkable
+                feed.
+              </Trans>
+            </Text>
           )}
-          <Button
-            label={t`Cancel`}
-            size="small"
-            variant="ghost"
-            color="secondary"
-            onPress={() => control.close()}>
-            <ButtonText>
-              <Trans>Cancel</Trans>
-            </ButtonText>
-          </Button>
-        </View>
-        <Dialog.Close />
-      </Dialog.ScrollableInner>
-    </Dialog.Outer>
+          <AgreementCopy />
+          <PreviewNotice />
+          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+            <AgreementButton
+              post={Boolean(postUri)}
+              size="small"
+              pending={isPending}
+              onPress={agree}
+            />
+            {postUri && (
+              <Button
+                label={t`Hide on this device`}
+                size="small"
+                variant="solid"
+                color="secondary"
+                onPress={hide}>
+                <ButtonText>
+                  <Trans>Hide on this device</Trans>
+                </ButtonText>
+              </Button>
+            )}
+            <Button
+              label={t`Cancel`}
+              size="small"
+              variant="ghost"
+              color="secondary"
+              onPress={() => control.close()}>
+              <ButtonText>
+                <Trans>Cancel</Trans>
+              </ButtonText>
+            </Button>
+          </View>
+        </>
+      )}
+      <Dialog.Close />
+    </Dialog.ScrollableInner>
   )
 }

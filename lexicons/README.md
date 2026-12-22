@@ -57,3 +57,10 @@ so the installer cannot resolve it by NSID. It is pinned by AT URI from the
 in the `did:web:stream.place` repo. Install it with
 `pnpm lexicons:install at://did:plc:gqtagsooi75obldmytuow57q/com.atproto.lexicon.schema/place.stream.badge.defs`
 when adding or refreshing `place.stream.*` schemas.
+
+## Unpublished Sparkable schema: `cc.sparkable.feed.getAgreement`
+
+Served by the Sparkable Feed service (`sparkable-cc/Sparkable-Feed`, see its
+README). The app calls it through the account's PDS with the feed service as
+the proxy target. It is a plain file with no `lexicons.json` entry until the
+schema is published.

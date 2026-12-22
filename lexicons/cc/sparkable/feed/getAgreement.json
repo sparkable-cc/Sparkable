@@ -1,0 +1,25 @@
+{
+  "lexicon": 1,
+  "id": "cc.sparkable.feed.getAgreement",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Whether the signed-in reader agreed to Sparkable feed ratings, and to which explainer version. Served by the Sparkable Feed service.",
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["agreed"],
+          "properties": {
+            "agreed": {"type": "boolean"},
+            "explainer": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "The explainer version the reader agreed to. Present when agreed is true."
+            }
+          }
+        }
+      }
+    }
+  }
+}

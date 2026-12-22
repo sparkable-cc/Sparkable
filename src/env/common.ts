@@ -112,6 +112,14 @@ export const PROSOCIAL_METADATA_API_HOST: string =
   'https://prosocial-metadata-production.up.railway.app'
 
 /**
+ * DID of the Sparkable Feed service, which stores feed rating agreement and
+ * private ratings. Unset until that environment has a feed service; the ratings
+ * UI then stays read-only.
+ */
+export const SPARKABLE_FEED_DID: DidString | undefined =
+  process.env.EXPO_PUBLIC_SPARKABLE_FEED_DID || undefined
+
+/**
  * Growthbook API host
  */
 export const GROWTHBOOK_API_HOST: string =
