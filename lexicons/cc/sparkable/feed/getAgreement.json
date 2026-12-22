@@ -4,7 +4,7 @@
   "defs": {
     "main": {
       "type": "query",
-      "description": "Whether the signed-in reader agreed to Sparkable feed ratings, and to which explainer version. Served by the Sparkable Feed service.",
+      "description": "Whether the signed-in reader agreed to Sparkable feed ratings, to which explainer version, and on which day. Served by the Sparkable Feed service.",
       "output": {
         "encoding": "application/json",
         "schema": {
@@ -16,6 +16,11 @@
               "type": "string",
               "maxLength": 32,
               "description": "The explainer version the reader agreed to. Present when agreed is true."
+            },
+            "day": {
+              "type": "string",
+              "maxLength": 10,
+              "description": "The UTC day (YYYY-MM-DD) the reader agreed to this explainer version. Present when agreed is true."
             }
           }
         }

@@ -29,8 +29,18 @@ type Interaction =
 
 const useFeedRatingsAgreementQueryKeyRoot = 'feed-ratings-agreement'
 
+type Agreement = {
+  agreed: boolean
+  /** UTC day (YYYY-MM-DD) of the agreement, if the service sent one. */
+  day?: string
+}
+
 function agreementKey(did: string | undefined) {
   return createQueryKey(useFeedRatingsAgreementQueryKeyRoot, {did})
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10)
 }
 
 /**
@@ -38,6 +48,17 @@ function agreementKey(did: string | undefined) {
  * service is the only record of agreement, so this is never persisted.
  */
 export function useFeedRatingsAgreementQuery() {
+  const query = useAgreementQuery()
+  return {...query, data: query.data?.agreed}
+}
+
+/** The UTC day (YYYY-MM-DD) the reader agreed, when known. */
+export function useFeedRatingsAgreedDay() {
+  const {data} = useAgreementQuery()
+  return data?.agreed ? data.day : undefined
+}
+
+function useAgreementQuery() {
   const client = useAppviewClient()
   const {currentAccount} = useSession()
   const did = currentAccount?.did
@@ -49,7 +70,8 @@ export function useFeedRatingsAgreementQuery() {
         {},
         {service: `${SPARKABLE_FEED_DID!}#bsky_fg`},
       )
-      return res.agreed && res.explainer === FEED_RATINGS_EXPLAINER
+      const agreed = res.agreed && res.explainer === FEED_RATINGS_EXPLAINER
+      return {agreed, day: agreed ? res.day : undefined} satisfies Agreement
     },
     staleTime: STALE.MINUTES.FIVE,
     enabled: feedRatingsConnected && Boolean(did),
@@ -86,9 +108,12 @@ export function useFeedRatingsMutation() {
     },
     onSuccess(_, interactions) {
       if (interactions.some(i => i.kind === 'withdraw')) {
-        queryClient.setQueryData(agreementKey(did), false)
+        queryClient.setQueryData<Agreement>(agreementKey(did), {agreed: false})
       } else if (interactions.some(i => i.kind === 'consent')) {
-        queryClient.setQueryData(agreementKey(did), true)
+        queryClient.setQueryData<Agreement>(agreementKey(did), {
+          agreed: true,
+          day: today(),
+        })
       }
     },
     onError(error) {

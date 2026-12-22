@@ -1,10 +1,9 @@
-import {useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {webLinks} from '#/lib/constants'
 import {useSession} from '#/state/session'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {Divider} from '#/components/Divider'
@@ -14,6 +13,7 @@ import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {
   feedRatingsConnected,
+  useFeedRatingsAgreedDay,
   useFeedRatingsAgreementQuery,
   useFeedRatingsMutation,
 } from '#/features/feedRatings/api'
@@ -24,7 +24,7 @@ import {
   useFeedRatingsBannerDismissed,
 } from '#/features/feedRatings/storage'
 
-function AgreementCopy() {
+function AgreementCopy({inSettings = false}: {inSettings?: boolean}) {
   const {t} = useLingui()
   const points = [
     t`We show only which posts were chosen, never your taps or scrolling.`,
@@ -51,7 +51,11 @@ function AgreementCopy() {
         ))}
       </View>
       <Text style={[a.text_md, a.leading_snug]}>
-        <Trans>Stop and delete anytime in Settings.</Trans>{' '}
+        {inSettings ? (
+          <Trans>Stop and delete anytime here.</Trans>
+        ) : (
+          <Trans>Stop and delete anytime in Settings.</Trans>
+        )}{' '}
         <InlineLinkText to={webLinks.privacy} label={t`Privacy policy`}>
           <Trans>Privacy policy</Trans>
         </InlineLinkText>
@@ -166,110 +170,48 @@ function SparkMark() {
   )
 }
 
-function ManageRatings({
+function Agreed({
   pending,
   onWithdraw,
 }: {
   pending: boolean
   onWithdraw: () => void
 }) {
-  const {t} = useLingui()
+  const {t, i18n} = useLingui()
   const theme = useTheme()
-  const [confirming, setConfirming] = useState(false)
+  const day = useFeedRatingsAgreedDay()
   return (
-    <View style={[a.gap_lg]}>
-      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-        <SparkMark />
-        <Text
-          accessibilityRole="header"
-          style={[a.flex_1, a.text_xl, a.font_bold]}>
-          <Trans>Sparkable feed ratings</Trans>
-        </Text>
-        <View
-          style={[
-            a.px_sm,
-            a.py_2xs,
-            a.rounded_full,
-            {backgroundColor: theme.palette.positive_50},
-          ]}>
-          <Text
-            style={[
-              a.text_xs,
-              a.font_bold,
-              {color: theme.palette.positive_700},
-            ]}>
-            <Trans comment="Status of feed ratings: the reader agreed">
-              On
-            </Trans>
+    <View
+      style={[
+        a.flex_row,
+        a.flex_wrap,
+        a.align_center,
+        a.justify_between,
+        a.gap_md,
+      ]}>
+      {day && (
+        <View style={[a.gap_2xs]}>
+          <Text style={[a.text_sm, theme.atoms.text_contrast_medium]}>
+            <Trans>Agreed on</Trans>
           </Text>
-        </View>
-      </View>
-      <Text style={[a.text_md, a.leading_snug]}>
-        <Trans>
-          Your Sparks and “Not helpful” taps help decide which posts stay in the
-          Sparkable feed. They’re stored under a code, not your account.
-        </Trans>
-      </Text>
-      <Divider />
-      {confirming ? (
-        <View style={[a.gap_md]}>
-          <Text style={[a.text_md, a.font_bold, a.leading_snug]}>
-            <Trans>Stop and delete your ratings?</Trans>
+          <Text style={[a.text_md, a.font_bold]}>
+            {i18n.date(new Date(`${day}T00:00:00Z`), {
+              dateStyle: 'medium',
+              timeZone: 'UTC',
+            })}
           </Text>
-          <Text
-            style={[
-              a.text_sm,
-              a.leading_snug,
-              theme.atoms.text_contrast_medium,
-            ]}>
-            <Trans>
-              Your ratings are deleted right away and can’t be recovered. Badges
-              already given stay. You can agree again later.
-            </Trans>
-          </Text>
-          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-            <Button
-              label={t`Stop and delete`}
-              size="small"
-              color="negative"
-              disabled={pending}
-              onPress={onWithdraw}>
-              <ButtonText>
-                <Trans>Stop and delete</Trans>
-              </ButtonText>
-            </Button>
-            <Button
-              label={t`Keep my ratings`}
-              size="small"
-              color="secondary"
-              onPress={() => setConfirming(false)}>
-              <ButtonText>
-                <Trans>Keep my ratings</Trans>
-              </ButtonText>
-            </Button>
-          </View>
-        </View>
-      ) : (
-        <View style={[a.gap_sm, a.align_start]}>
-          <Text
-            style={[
-              a.text_sm,
-              a.leading_snug,
-              theme.atoms.text_contrast_medium,
-            ]}>
-            <Trans>Changed your mind? You can stop at any time.</Trans>
-          </Text>
-          <Button
-            label={t`Stop and delete my ratings`}
-            size="small"
-            color="negative_subtle"
-            onPress={() => setConfirming(true)}>
-            <ButtonText>
-              <Trans>Stop and delete my ratings</Trans>
-            </ButtonText>
-          </Button>
         </View>
       )}
+      <Button
+        label={t`Stop and delete`}
+        size="small"
+        color="negative_subtle"
+        disabled={pending}
+        onPress={onWithdraw}>
+        <ButtonText>
+          <Trans>Stop and delete</Trans>
+        </ButtonText>
+      </Button>
     </View>
   )
 }
@@ -380,11 +322,7 @@ function DialogInner({
   const {mutate, isPending} = useFeedRatingsMutation()
   const markNotHelpful = useMarkNotHelpful()
   const managing = !postUri && agreed === true
-  const title = postUri
-    ? t`Not helpful`
-    : managing
-      ? t`Sparkable feed ratings`
-      : t`Help choose the Sparkable feed`
+  const title = postUri ? t`Not helpful` : t`Help choose the Sparkable feed`
 
   function hide() {
     if (!currentAccount || !postUri) return
@@ -437,21 +375,28 @@ function DialogInner({
 
   return (
     <Dialog.ScrollableInner label={title} style={[a.gap_md]}>
-      {!managing && <Text style={[a.text_xl, a.font_bold]}>{title}</Text>}
+      {/* Leave room for the close button in the corner on web. */}
+      <Text
+        accessibilityRole="header"
+        style={[a.text_xl, a.font_bold, web({paddingRight: 32})]}>
+        {title}
+      </Text>
+      {postUri && (
+        <Text style={[a.text_md, a.leading_snug]}>
+          <Trans>
+            Hide this post on this device. With your agreement, “Not helpful”
+            also helps decide which posts stay in the Sparkable feed.
+          </Trans>
+        </Text>
+      )}
+      <AgreementCopy inSettings={!postUri} />
       {managing ? (
-        <ManageRatings pending={isPending} onWithdraw={withdraw} />
+        <>
+          <Divider />
+          <Agreed pending={isPending} onWithdraw={withdraw} />
+        </>
       ) : (
         <>
-          {postUri && (
-            <Text style={[a.text_md, a.leading_snug]}>
-              <Trans>
-                Hide this post on this device. With your agreement, “Not
-                helpful” also helps decide which posts stay in the Sparkable
-                feed.
-              </Trans>
-            </Text>
-          )}
-          <AgreementCopy />
           <PreviewNotice />
           <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
             <AgreementButton
