@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
@@ -6,6 +7,7 @@ import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
+import {Divider} from '#/components/Divider'
 import {Spark_Filled_Stroke2_Corner0_Rounded as SparkIcon} from '#/components/icons/Spark'
 import {InlineLinkText} from '#/components/Link'
 import * as Toast from '#/components/Toast'
@@ -141,6 +143,137 @@ export function useMarkNotHelpful() {
   }
 }
 
+function SparkMark() {
+  const theme = useTheme()
+  const light = theme.name === 'light'
+  return (
+    <View
+      aria-hidden
+      style={[
+        a.align_center,
+        a.justify_center,
+        a.rounded_full,
+        {
+          width: 36,
+          height: 36,
+          backgroundColor: light
+            ? theme.palette.primary_50
+            : theme.atoms.bg_contrast_100.backgroundColor,
+        },
+      ]}>
+      <SparkIcon width={16} fill={theme.palette.primary_500} />
+    </View>
+  )
+}
+
+function ManageRatings({
+  pending,
+  onWithdraw,
+}: {
+  pending: boolean
+  onWithdraw: () => void
+}) {
+  const {t} = useLingui()
+  const theme = useTheme()
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <View style={[a.gap_lg]}>
+      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+        <SparkMark />
+        <Text
+          accessibilityRole="header"
+          style={[a.flex_1, a.text_xl, a.font_bold]}>
+          <Trans>Sparkable feed ratings</Trans>
+        </Text>
+        <View
+          style={[
+            a.px_sm,
+            a.py_2xs,
+            a.rounded_full,
+            {backgroundColor: theme.palette.positive_50},
+          ]}>
+          <Text
+            style={[
+              a.text_xs,
+              a.font_bold,
+              {color: theme.palette.positive_700},
+            ]}>
+            <Trans comment="Status of feed ratings: the reader agreed">
+              On
+            </Trans>
+          </Text>
+        </View>
+      </View>
+      <Text style={[a.text_md, a.leading_snug]}>
+        <Trans>
+          Your Sparks and “Not helpful” taps help decide which posts stay in the
+          Sparkable feed. They’re stored under a code, not your account.
+        </Trans>
+      </Text>
+      <Divider />
+      {confirming ? (
+        <View style={[a.gap_md]}>
+          <Text style={[a.text_md, a.font_bold, a.leading_snug]}>
+            <Trans>Stop and delete your ratings?</Trans>
+          </Text>
+          <Text
+            style={[
+              a.text_sm,
+              a.leading_snug,
+              theme.atoms.text_contrast_medium,
+            ]}>
+            <Trans>
+              Your ratings are deleted right away and can’t be recovered. Badges
+              already given stay. You can agree again later.
+            </Trans>
+          </Text>
+          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+            <Button
+              label={t`Stop and delete`}
+              size="small"
+              color="negative"
+              disabled={pending}
+              onPress={onWithdraw}>
+              <ButtonText>
+                <Trans>Stop and delete</Trans>
+              </ButtonText>
+            </Button>
+            <Button
+              label={t`Keep my ratings`}
+              size="small"
+              color="secondary"
+              onPress={() => setConfirming(false)}>
+              <ButtonText>
+                <Trans>Keep my ratings</Trans>
+              </ButtonText>
+            </Button>
+          </View>
+        </View>
+      ) : (
+        <View style={[a.gap_sm, a.align_start]}>
+          <Text
+            style={[
+              a.text_sm,
+              a.leading_snug,
+              theme.atoms.text_contrast_medium,
+            ]}>
+            <Trans>Changed your mind? You can stop at any time.</Trans>
+          </Text>
+          <Button
+            label={t`Stop and delete my ratings`}
+            size="small"
+            color="negative_subtle"
+            onPress={() => setConfirming(true)}>
+            <ButtonText>
+              <Trans>Stop and delete my ratings</Trans>
+            </ButtonText>
+          </Button>
+        </View>
+      )}
+    </View>
+  )
+}
+
 export function FeedRatingsBanner() {
   const {currentAccount} = useSession()
   return (
@@ -194,22 +327,7 @@ function Banner({did}: {did: string}) {
         },
       ]}>
       <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-        <View
-          aria-hidden
-          style={[
-            a.align_center,
-            a.justify_center,
-            a.rounded_full,
-            {
-              width: 36,
-              height: 36,
-              backgroundColor: light
-                ? theme.palette.primary_50
-                : theme.atoms.bg_contrast_100.backgroundColor,
-            },
-          ]}>
-          <SparkIcon width={16} fill={theme.palette.primary_500} />
-        </View>
+        <SparkMark />
         <Text
           accessibilityRole="header"
           style={[a.flex_1, a.text_lg, a.font_bold]}>
@@ -319,44 +437,9 @@ function DialogInner({
 
   return (
     <Dialog.ScrollableInner label={title} style={[a.gap_md]}>
-      <Text style={[a.text_xl, a.font_bold]}>{title}</Text>
+      {!managing && <Text style={[a.text_xl, a.font_bold]}>{title}</Text>}
       {managing ? (
-        <>
-          <Text style={[a.text_md, a.leading_snug]}>
-            <Trans>
-              You agreed to help choose the Sparkable feed. Your Sparks and “Not
-              helpful” taps count toward which posts stay in it.
-            </Trans>
-          </Text>
-          <Text style={[a.text_md, a.leading_snug]}>
-            <Trans>
-              Stopping deletes your ratings right away. Badges already given
-              stay.
-            </Trans>
-          </Text>
-          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-            <Button
-              label={t`Stop and delete my ratings`}
-              size="small"
-              color="negative"
-              disabled={isPending}
-              onPress={withdraw}>
-              <ButtonText>
-                <Trans>Stop and delete my ratings</Trans>
-              </ButtonText>
-            </Button>
-            <Button
-              label={t`Close`}
-              size="small"
-              variant="ghost"
-              color="secondary"
-              onPress={() => control.close()}>
-              <ButtonText>
-                <Trans>Close</Trans>
-              </ButtonText>
-            </Button>
-          </View>
-        </>
+        <ManageRatings pending={isPending} onWithdraw={withdraw} />
       ) : (
         <>
           {postUri && (
