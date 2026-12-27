@@ -288,7 +288,8 @@ function Banner({did}: {did: string}) {
         </Text>
       </View>
       <AgreementCopy />
-      <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_sm]}>
+      <View
+        style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_sm, a.mt_xs]}>
         <AgreementButton pending={isPending} onPress={agree} />
         <Button
           label={t`Not now`}
@@ -402,7 +403,7 @@ function DialogInner({
     return (
       <Dialog.ScrollableInner
         label={t`Stop and delete your ratings?`}
-        style={[a.gap_md]}>
+        contentContainerStyle={[a.gap_md]}>
         <Text
           accessibilityRole="header"
           style={[
@@ -428,7 +429,7 @@ function DialogInner({
         <Text style={body}>
           <Trans>You can agree again anytime and start fresh.</Trans>
         </Text>
-        <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+        <View style={[a.flex_row, a.flex_wrap, a.gap_sm, a.mt_xs]}>
           <Button
             label={t`Stop and delete`}
             color="negative"
@@ -445,7 +446,7 @@ function DialogInner({
       </Dialog.ScrollableInner>
     )
   return (
-    <Dialog.ScrollableInner label={title} style={[a.gap_md]}>
+    <Dialog.ScrollableInner label={title} contentContainerStyle={[a.gap_md]}>
       <View
         style={[a.flex_row, a.align_center, a.gap_sm, web({paddingRight: 32})]}>
         {postUri ? <Minus size={22} /> : <SparkMark />}
@@ -501,7 +502,7 @@ function DialogInner({
           </View>
           {!agreed && (
             <>
-              <Divider />
+              <Divider style={[a.my_xs]} />
               <Text style={[a.font_bold, a.text_lg]}>
                 <Trans>Help choose the Sparkable feed</Trans>
               </Text>
@@ -533,7 +534,7 @@ function DialogInner({
       )}
       {managing ? (
         <>
-          <Divider />
+          <Divider style={[a.my_xs]} />
           <Agreed pending={pending} onWithdraw={() => setConfirming(true)} />
         </>
       ) : (
@@ -550,7 +551,14 @@ function DialogInner({
               </ButtonText>
             </Button>
           )}
-          <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_sm]}>
+          <View
+            style={[
+              a.flex_row,
+              a.flex_wrap,
+              a.align_center,
+              a.gap_sm,
+              a.mt_xs,
+            ]}>
             {postUri ? (
               <Button
                 label={
