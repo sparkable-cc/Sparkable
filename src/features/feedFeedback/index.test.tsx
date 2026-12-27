@@ -23,6 +23,14 @@ const mockAnalytics = {
   metric: () => {},
 }
 
+const mockSeen = jest.fn()
+jest.mock('#/env', () => ({
+  ...jest.requireActual<Record<string, unknown>>('#/env'),
+  SPARKABLE_FEED_DID: 'did:web:ratings.test',
+}))
+jest.mock('#/features/feedRatings/api', () => ({
+  useSeenRatings: (active: boolean) => (active ? mockSeen : () => {}),
+}))
 jest.mock('#/state/session', () => ({
   useAppviewClient: () => ({
     call: (...args: unknown[]) => mockCall(...args),
@@ -251,4 +259,46 @@ describe('useFeedItemFeedback', () => {
     expect(result.current.item).toBeUndefined()
     expect(flush()).toEqual([])
   })
+})
+
+it('isolates Sparkable impressions from taps, pins and thread views', () => {
+  const source = {
+    ...feed(THIRD_PARTY_FEED_URI, 'did:web:ratings.test'),
+    acceptsInteractions: true,
+  }
+  const result = render('feed', source)
+  const row = {
+    type: 'sliceItem' as const,
+    key: 'row',
+    indexInSlice: 0,
+    showReplyTo: false,
+    slice: {
+      feedPostUri: POST_URI,
+      _isFeedPostSlice: true,
+      _reactKey: 'p',
+      items: [],
+      isIncompleteThread: false,
+      isFallbackMarker: false,
+      feedContext: undefined,
+      reqId: undefined,
+    },
+  }
+  mockSeen.mockClear()
+  result.current.onItemSeen(row)
+  result.current.onItemSeen({
+    ...row,
+    slice: {...row.slice, reason: {$type: 'app.bsky.feed.defs#reasonPin'}},
+  })
+  result.current.sendInteraction({
+    event: 'app.bsky.feed.defs#interactionLike',
+    item: POST_URI,
+  })
+  render('thread', source).current.onItemSeen(row)
+  render('feed', {...source, acceptsInteractions: false}).current.onItemSeen(
+    row,
+  )
+  expect(mockSeen).toHaveBeenCalledTimes(1)
+  expect(mockSeen).toHaveBeenCalledWith(POST_URI)
+  jest.advanceTimersByTime(11000)
+  expect(mockCall).not.toHaveBeenCalled()
 })

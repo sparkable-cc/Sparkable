@@ -48,6 +48,7 @@ import {DiscoverDebug} from '#/components/PostControls/DiscoverDebug'
 import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Features, useAnalytics} from '#/analytics'
+import {SPARKABLE_FEED_DID} from '#/env'
 import {
   type FeedItem,
   FeedItemProvider,
@@ -55,6 +56,8 @@ import {
   useFeedFeedbackContext,
 } from '#/features/feedFeedback'
 import {stashPostSource} from '#/features/feedFeedback/postSource'
+import {HiddenRow} from '#/features/feedRatings/Controls'
+import {useCanUndo} from '#/features/feedRatings/storage'
 import {useActorStatus} from '#/features/liveNow'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -105,6 +108,8 @@ export function PostFeedItem({
   rootPost: app.bsky.feed.defs.PostView
   onShowLess?: (interaction: app.bsky.feed.defs.Interaction) => void
 }): React.ReactNode {
+  const did = useSession().currentAccount?.did
+  const undo = useCanUndo(did, post.uri)
   const postShadowed = usePostShadow(post)
   const richText = useMemo(
     () =>
@@ -117,6 +122,7 @@ export function PostFeedItem({
   if (postShadowed === POST_TOMBSTONE) {
     return null
   }
+  if (undo && did) return <HiddenRow uri={post.uri} />
   if (richText && moderation) {
     const feedItem: FeedItem = {
       uri: postShadowed.uri,
@@ -186,7 +192,6 @@ let FeedItemInner = ({
   const pal = usePalette('default')
   const t = useTheme()
   const {currentAccount} = useSession()
-
   const [hover, setHover] = useState(false)
 
   const [href] = useMemo(() => {
@@ -195,6 +200,12 @@ let FeedItemInner = ({
   }, [post.uri, post.author])
   const {sendInteraction, feedSourceInfo, feedDescriptor} =
     useFeedFeedbackContext()
+
+  const pinnedExplainer =
+    !!SPARKABLE_FEED_DID &&
+    feedSourceInfo?.type === 'feed' &&
+    feedSourceInfo.view?.did === SPARKABLE_FEED_DID &&
+    bsky.isType(app.bsky.feed.defs.reasonPin, reason)
 
   const onPressReply = () => {
     sendInteraction({
@@ -444,6 +455,7 @@ let FeedItemInner = ({
               feedDescriptor={feedDescriptor}
             />
             <PostControls
+              pinnedExplainer={pinnedExplainer}
               post={post}
               record={record}
               richText={richText}

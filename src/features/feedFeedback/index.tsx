@@ -19,6 +19,8 @@ import {
 import {useAppviewClient} from '#/state/session'
 import {getItemsForFeedback} from '#/view/com/posts/PostFeed'
 import {useAnalytics} from '#/analytics'
+import {SPARKABLE_FEED_DID} from '#/env'
+import {useSeenRatings} from '#/features/feedRatings/api'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -124,6 +126,10 @@ export function useFeedFeedback(
   const isDiscover = isDiscoverFeed(feed?.feedDescriptor)
   const acceptsInteractions = Boolean(isDiscover || feed?.acceptsInteractions)
   const proxyDid = feed?.view?.did
+  const sparkable = !!SPARKABLE_FEED_DID && proxyDid === SPARKABLE_FEED_DID
+  const seen = useSeenRatings(
+    sparkable && hasSession && acceptsInteractions && viewContext === 'feed',
+  )
   const enabled =
     Boolean(feed) && Boolean(proxyDid) && acceptsInteractions && hasSession
 
@@ -263,8 +269,17 @@ export function useFeedFeedback(
   }, [enabled, sendToFeed])
 
   const onItemSeen = useCallback(
-    (feedItem: any) => {
+    (feedItem: Parameters<typeof getItemsForFeedback>[0]) => {
       if (!enabled) {
+        return
+      }
+      if (sparkable) {
+        if (
+          feedItem.type === 'sliceItem' &&
+          !bsky.isType(app.bsky.feed.defs.reasonPin, feedItem.slice.reason)
+        ) {
+          seen(feedItem.slice.feedPostUri)
+        }
         return
       }
       const items = getItemsForFeedback(feedItem)
@@ -281,7 +296,7 @@ export function useFeedFeedback(
         }
       }
     },
-    [enabled, sendToFeed],
+    [enabled, sendToFeed, sparkable, seen],
   )
 
   const sendInteraction = useCallback(
@@ -289,6 +304,7 @@ export function useFeedFeedback(
       if (!enabled) {
         return
       }
+      if (sparkable) return
       logger.debug('sendInteraction', {
         ...interaction,
       })
@@ -298,7 +314,7 @@ export function useFeedFeedback(
         sendToFeed()
       }
     },
-    [enabled, sendToFeed],
+    [enabled, sendToFeed, sparkable],
   )
 
   return useMemo(() => {

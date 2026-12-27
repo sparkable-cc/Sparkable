@@ -446,7 +446,7 @@
   },
   "src/features/feedFeedback/index.tsx": {
     "typescript/no-explicit-any": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/liveEvents/preferences.ts": {

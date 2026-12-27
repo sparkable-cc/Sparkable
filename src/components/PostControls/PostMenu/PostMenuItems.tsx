@@ -95,12 +95,6 @@ import {
   useFeedFeedbackContext,
   useFeedItemFeedback,
 } from '#/features/feedFeedback'
-import {useFeedRatingsAgreementQuery} from '#/features/feedRatings/api'
-import {
-  FeedRatingsDialog,
-  useMarkNotHelpful,
-} from '#/features/feedRatings/Controls'
-import {feedRatingsPreview} from '#/features/feedRatings/storage'
 import {type app} from '#/lexicons'
 import {PostMenuControlItems} from './PostMenuControlItems'
 
@@ -155,9 +149,6 @@ let PostMenuItems = ({
   const reportDialogControl = useReportDialogControl()
   const deletePromptControl = useDialogControl()
   const hidePromptControl = useDialogControl()
-  const feedRatingsControl = useDialogControl()
-  const {data: feedRatingsAgreed} = useFeedRatingsAgreementQuery()
-  const markNotHelpful = useMarkNotHelpful()
   const postInteractionSettingsDialogControl = useDialogControl()
   const quotePostDetachConfirmControl = useDialogControl()
   const hideReplyConfirmControl = useDialogControl()
@@ -177,8 +168,6 @@ let PostMenuItems = ({
 
   const rootUri = record.reply?.root?.uri || postUri
   const isReply = Boolean(record.reply)
-  const showNotHelpful =
-    feedRatingsPreview && hasSession && !isReply && !quoteEmbed
   const [isThreadMuted, muteThread, unmuteThread] = useThreadMuteMutationQueue(
     post,
     rootUri,
@@ -601,21 +590,6 @@ let PostMenuItems = ({
           )}
         </Menu.Group>
 
-        {showNotHelpful && (
-          <Menu.Item
-            testID="postDropdownNotHelpfulBtn"
-            label={l`Not helpful`}
-            onPress={() => {
-              if (feedRatingsAgreed) {
-                void markNotHelpful(postUri)
-              } else {
-                feedRatingsControl.open()
-              }
-            }}>
-            <Menu.ItemText>{l`Not helpful`}</Menu.ItemText>
-            <Menu.ItemIcon icon={EyeSlash} position="right" />
-          </Menu.Item>
-        )}
         {hasSession && feedFeedback.enabled && feedItem.item && (
           <>
             <Menu.Divider />
@@ -859,9 +833,6 @@ let PostMenuItems = ({
         onConfirm={onHidePost}
         confirmButtonCta={l`Hide`}
       />
-      {showNotHelpful && (
-        <FeedRatingsDialog control={feedRatingsControl} postUri={postUri} />
-      )}
       <ReportDialog
         control={reportDialogControl}
         subject={{

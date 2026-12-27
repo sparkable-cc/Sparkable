@@ -38,6 +38,12 @@ import * as Skele from '#/components/Skeleton'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
 import {useFeedItemFeedback} from '#/features/feedFeedback'
+import {
+  useFeedRatingsAgreementQuery,
+  useFeedRatingsMutation,
+} from '#/features/feedRatings/api'
+import {NotHelpfulButton} from '#/features/feedRatings/Controls'
+import {feedRatingsPreview} from '#/features/feedRatings/storage'
 import {type app} from '#/lexicons'
 import {BookmarkButton} from './BookmarkButton'
 import {
@@ -68,6 +74,7 @@ let PostControls = ({
   onShowLess,
   variant,
   forceGoogleTranslate = false,
+  pinnedExplainer = false,
 }: {
   big?: boolean
   post: Shadow<app.bsky.feed.defs.PostView>
@@ -80,11 +87,29 @@ let PostControls = ({
   threadgateRecord?: app.bsky.feed.threadgate.Main
   onShowLess?: (interaction: app.bsky.feed.defs.Interaction) => void
   variant?: 'compact' | 'normal' | 'large'
+  pinnedExplainer?: boolean
   forceGoogleTranslate?: boolean
 }): React.ReactNode => {
   const ax = useAnalytics()
   const client = usePdsClient()
   const did = useSession().currentAccount?.did
+  const {data: agreed} = useFeedRatingsAgreementQuery()
+  const {mutateAsync: rate} = useFeedRatingsMutation()
+  const eligible =
+    feedRatingsPreview &&
+    !pinnedExplainer &&
+    !record.reply &&
+    record.embed?.$type !== 'app.bsky.embed.record' &&
+    record.embed?.$type !== 'app.bsky.embed.recordWithMedia'
+  const showRating = eligible && did && logContext === 'FeedItem'
+  function clearNegative() {
+    if (!agreed || !did || !eligible) return
+    void rate([{kind: 'clear', post: post.uri}]).catch(() =>
+      Toast.show(l`Spark saved, but couldn’t clear Not helpful.`, {
+        type: 'error',
+      }),
+    )
+  }
   const queryClient = useQueryClient()
   const t = useTheme()
   const {t: l} = useLingui()
@@ -243,6 +268,7 @@ let PostControls = ({
         pendingLikeUri.current = likePromise
         setSparkPickerOpenKey(key => key + 1)
         lastCreatedLikeUri.current = await likePromise
+        clearNegative()
       } else {
         const removedReaction = activeReaction
         setSparkPickerDismissKey(key => key + 1)
@@ -330,6 +356,7 @@ let PostControls = ({
         })
         lastCreatedLikeUri.current = likeUri
         updatePostShadow(queryClient, post.uri, {likeUri})
+        clearNegative()
         refreshProsocialMetadata()
       } else {
         await putReaction({
@@ -573,6 +600,7 @@ let PostControls = ({
           }}
           logContext={logContext}
         />
+        {showRating && <NotHelpfulButton uri={post.uri} did={did} />}
         <PostMenuButton
           testID="postDropdownBtn"
           post={post}

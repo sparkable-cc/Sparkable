@@ -1,3 +1,4 @@
+import {useCallback, useEffect, useRef} from 'react'
 import {type AtUriString} from '@atproto/syntax'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
@@ -8,6 +9,14 @@ import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, useSession} from '#/state/session'
 import {SPARKABLE_FEED_DID} from '#/env'
 import {app, cc} from '#/lexicons'
+import {
+  clearRatings,
+  feedRatingsPreview,
+  hideFeedRatingsPost,
+  markPopupSeen,
+  resetDeleted,
+  unhidePost,
+} from './storage'
 
 /**
  * Version of the agreement explainer shown in the app. Bump it when the
@@ -26,6 +35,7 @@ type Interaction =
   | {kind: 'withdraw'}
   | {kind: 'notHelpful'; post: string}
   | {kind: 'clear'; post: string}
+  | {kind: 'seen'; post: string}
 
 const useFeedRatingsAgreementQueryKeyRoot = 'feed-ratings-agreement'
 
@@ -71,10 +81,11 @@ function useAgreementQuery() {
         {service: `${SPARKABLE_FEED_DID!}#bsky_fg`},
       )
       const agreed = res.agreed && res.explainer === FEED_RATINGS_EXPLAINER
+      if (did && !agreed) clearRatings(did)
       return {agreed, day: agreed ? res.day : undefined} satisfies Agreement
     },
     staleTime: STALE.MINUTES.FIVE,
-    enabled: feedRatingsConnected && Boolean(did),
+    enabled: feedRatingsPreview && feedRatingsConnected && Boolean(did),
   })
 }
 
@@ -89,6 +100,15 @@ export function useFeedRatingsMutation() {
   const did = currentAccount?.did
   return useMutation({
     mutationFn: async (interactions: Interaction[]) => {
+      if (!did || !feedRatingsPreview || !feedRatingsConnected)
+        throw new Error('Feed ratings unavailable')
+      if (
+        !interactions.some(
+          i => i.kind === 'consent' || i.kind === 'withdraw',
+        ) &&
+        !queryClient.getQueryData<Agreement>(agreementKey(did))?.agreed
+      )
+        throw new Error('Agreement required')
       await client.call(
         app.bsky.feed.sendInteractions,
         {
@@ -100,6 +120,11 @@ export function useFeedRatingsMutation() {
               }
             }
             if (i.kind === 'withdraw') return {event: `${EVENT}withdraw`}
+            if (i.kind === 'seen')
+              return {
+                event: 'app.bsky.feed.defs#interactionSeen',
+                item: i.post as AtUriString,
+              }
             return {event: `${EVENT}${i.kind}`, item: i.post as AtUriString}
           }),
         },
@@ -108,18 +133,65 @@ export function useFeedRatingsMutation() {
     },
     onSuccess(_, interactions) {
       if (interactions.some(i => i.kind === 'withdraw')) {
+        if (did) clearRatings(did, true)
         queryClient.setQueryData<Agreement>(agreementKey(did), {agreed: false})
+        return
       } else if (interactions.some(i => i.kind === 'consent')) {
+        if (did) resetDeleted(did)
         queryClient.setQueryData<Agreement>(agreementKey(did), {
           agreed: true,
           day: today(),
         })
       }
+      if (
+        did &&
+        queryClient.getQueryData<Agreement>(agreementKey(did))?.agreed
+      ) {
+        for (const i of interactions) {
+          if (i.kind === 'notHelpful') {
+            markPopupSeen(did)
+            hideFeedRatingsPost(did, i.post)
+          } else if (i.kind === 'clear') unhidePost(did, i.post)
+        }
+      }
     },
     onError(error) {
       if (!isNetworkError(error)) {
-        logger.error('Failed to send feed ratings', {safeMessage: error})
+        logger.error('Failed to send feed ratings')
       }
     },
   })
+}
+
+// Only the Sparkable generator gets this queue. Never forward the generic
+// interaction payload (request IDs, feed context or tap events).
+export function useSeenRatings(active: boolean) {
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did
+  const {data: agreed} = useFeedRatingsAgreementQuery()
+  const {mutate} = useFeedRatingsMutation()
+  const cache = useQueryClient()
+  const queue = useRef(new Set<string>())
+  useEffect(() => {
+    if (!feedRatingsPreview || !active || !agreed || !did) return
+    const batch = queue.current
+    const flush = () => {
+      if (!batch.size) return
+      if (cache.getQueryData<Agreement>(agreementKey(did))?.agreed) {
+        mutate(Array.from(batch, post => ({kind: 'seen' as const, post})))
+      }
+      batch.clear()
+    }
+    const timer = setInterval(flush, 5000)
+    return () => {
+      clearInterval(timer)
+      batch.clear()
+    }
+  }, [active, agreed, did, cache, mutate])
+  return useCallback(
+    (post: string) => {
+      if (active && agreed && queue.current.size < 500) queue.current.add(post)
+    },
+    [active, agreed],
+  )
 }
