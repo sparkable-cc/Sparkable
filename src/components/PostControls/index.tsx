@@ -75,6 +75,7 @@ let PostControls = ({
   variant,
   forceGoogleTranslate = false,
   pinnedExplainer = false,
+  isThreadAnchor = false,
 }: {
   big?: boolean
   post: Shadow<app.bsky.feed.defs.PostView>
@@ -88,6 +89,7 @@ let PostControls = ({
   onShowLess?: (interaction: app.bsky.feed.defs.Interaction) => void
   variant?: 'compact' | 'normal' | 'large'
   pinnedExplainer?: boolean
+  isThreadAnchor?: boolean
   forceGoogleTranslate?: boolean
 }): React.ReactNode => {
   const ax = useAnalytics()
@@ -101,7 +103,8 @@ let PostControls = ({
     !record.reply &&
     record.embed?.$type !== 'app.bsky.embed.record' &&
     record.embed?.$type !== 'app.bsky.embed.recordWithMedia'
-  const showRating = eligible && did && logContext === 'FeedItem'
+  const showRating =
+    eligible && did && (logContext === 'FeedItem' || isThreadAnchor)
   function clearNegative() {
     if (!agreed || !did || !eligible) return
     void rate([{kind: 'clear', post: post.uri}]).catch(() =>

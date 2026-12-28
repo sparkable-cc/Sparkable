@@ -66,3 +66,16 @@ it('expires hides 90 days after the UTC Monday', () => {
   ).toEqual([])
   expect(mockStore.get('a|hidden')).toEqual({})
 })
+
+it('keeps an opened post hidden after the inline Undo window ends', () => {
+  hideFeedRatingsPost('reader', 'post')
+  const {result} = renderHook(() => ({
+    undo: useCanUndo('reader', 'post'),
+    hidden: useFeedRatingsHiddenPosts('reader').includes('post'),
+  }))
+  expect(result.current).toEqual({undo: true, hidden: false})
+  act(() => {
+    jest.advanceTimersByTime(8000)
+  })
+  expect(result.current).toEqual({undo: false, hidden: true})
+})

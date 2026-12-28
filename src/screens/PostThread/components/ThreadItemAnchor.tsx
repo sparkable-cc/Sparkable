@@ -59,6 +59,11 @@ import {Text} from '#/components/Typography'
 import {WhoCanReply} from '#/components/WhoCanReply'
 import {Features, useAnalytics} from '#/analytics'
 import {useFeedItemFeedback} from '#/features/feedFeedback'
+import {HiddenRow} from '#/features/feedRatings/Controls'
+import {
+  useCanUndo,
+  useFeedRatingsHiddenPosts,
+} from '#/features/feedRatings/storage'
 import {useActorStatus} from '#/features/liveNow'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -74,12 +79,24 @@ export function ThreadItemAnchor({
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
 }) {
+  const did = useSession().currentAccount?.did
+  const canUndo = useCanUndo(did, item.uri)
+  const hidden = useFeedRatingsHiddenPosts(did)
   const postShadow = usePostShadow(item.value.post)
   const threadRootUri = item.value.post.record.reply?.root?.uri || item.uri
   const isRoot = threadRootUri === item.uri
 
   if (postShadow === POST_TOMBSTONE) {
     return <ThreadItemAnchorDeleted isRoot={isRoot} />
+  }
+
+  if (canUndo) return <HiddenRow uri={item.uri} />
+  if (hidden.includes(item.uri)) {
+    return (
+      <Text style={[a.p_lg, a.text_center]}>
+        <Trans>Hidden on this device</Trans>
+      </Text>
+    )
   }
 
   return (
@@ -493,6 +510,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                 },
               ]}>
               <PostControls
+                isThreadAnchor
                 big
                 post={postShadow}
                 record={record}
