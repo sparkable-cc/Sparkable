@@ -40,6 +40,11 @@ import (
 	"github.com/urfave/cli/v2"
 )
 
+// oauthScope is the permission list published in the OAuth client metadata.
+// It must match OAUTH_SCOPE in src/env/common.ts (built with the default
+// proxy DIDs); src/env/oauthScope.test.ts checks that they are identical.
+const oauthScope = "atproto include:app.bsky.authFullApp?aud=did:web:api.bsky.app%23bsky_appview include:chat.bsky.authFullChatClient?aud=did:web:api.bsky.chat%23bsky_chat rpc?lxm=app.bsky.unspecced.getAtmosphereApps&lxm=app.bsky.unspecced.getAtmosphereExploreTab&lxm=app.bsky.unspecced.getAtmosphereRecommendedActivity&lxm=app.bsky.unspecced.getAtmosphereRecordViews&aud=did:web:api.bsky.app%23bsky_appview rpc?lxm=app.bsky.actor.getPreferences&lxm=app.bsky.actor.putPreferences&aud=* rpc?lxm=app.bsky.feed.sendInteractions&lxm=cc.sparkable.feed.getAgreement&aud=* rpc?lxm=app.bsky.ageassurance.begin&lxm=app.bsky.video.getUploadLimits&lxm=com.atproto.repo.uploadBlob&aud=* rpc?lxm=com.atproto.moderation.createReport&lxm=tools.ozone.inbox.appealActionedSubject&lxm=tools.ozone.inbox.getAccountStatus&lxm=tools.ozone.inbox.getActionedSubject&lxm=tools.ozone.inbox.getNotificationPreferences&lxm=tools.ozone.inbox.getReport&lxm=tools.ozone.inbox.getUnreadCount&lxm=tools.ozone.inbox.listActionedSubjects&lxm=tools.ozone.inbox.listReports&lxm=tools.ozone.inbox.putNotificationPreferences&lxm=tools.ozone.inbox.updateSeen&aud=* repo?collection=cc.sparkable.feed.reaction&collection=com.germnetwork.declaration blob?accept=image/*&accept=text/vtt account:email?action=manage account:status?action=manage identity:handle"
+
 type Server struct {
 	echo         *echo.Echo
 	httpd        *http.Server
@@ -355,7 +360,7 @@ func serve(cctx *cli.Context) error {
 			"client_uri":                 origin,
 			"logo_uri":                   origin + "/static/favicon.png",
 			"redirect_uris":              []string{origin + "/oauth/callback"},
-			"scope":                      "atproto transition:generic transition:chat.bsky",
+			"scope":                      oauthScope,
 			"grant_types":                []string{"authorization_code", "refresh_token"},
 			"response_types":             []string{"code"},
 			"token_endpoint_auth_method": "none",
