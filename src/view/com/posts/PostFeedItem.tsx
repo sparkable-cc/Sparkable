@@ -49,6 +49,7 @@ import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Features, useAnalytics} from '#/analytics'
 import {SPARKABLE_FEED_DID} from '#/env'
+import {FeedBadge} from '#/features/feedBadge'
 import {
   type FeedItem,
   FeedItemProvider,
@@ -390,6 +391,7 @@ let FeedItemInner = ({
                 onOpenReposter={onOpenReposter}
               />
             )}
+            <FeedBadge uri={post.uri} />
           </View>
         </View>
 

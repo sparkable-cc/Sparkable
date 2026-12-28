@@ -34,6 +34,7 @@ import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls} from '#/components/PostControls'
 import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
+import {FeedBadge} from '#/features/feedBadge'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -184,6 +185,7 @@ function PostInner({
             ]}
           />
         )}
+        <FeedBadge uri={post.uri} style={[a.pb_xs, {marginLeft: 60}]} />
         <View style={styles.layout}>
           <View style={styles.layoutAvi}>
             <PreviewableUserAvatar
