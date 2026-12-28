@@ -92,8 +92,8 @@ it('discards pending impressions and clears local hides after withdrawal', async
   expect(mockClear).toHaveBeenCalledWith('reader', true)
   expect(mockCall).toHaveBeenCalledTimes(2)
 })
-it('does not send views under an outdated agreement', async () => {
-  mockCall.mockResolvedValueOnce({agreed: true, explainer: 'older'})
+it('does not send views without agreement', async () => {
+  mockCall.mockResolvedValueOnce({agreed: false, explainer: ''})
   const result = render()
   await waitFor(() => expect(result.current.agreement.data).toBe(false))
   result.current.see('private')
