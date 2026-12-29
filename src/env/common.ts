@@ -196,10 +196,57 @@ export const OAUTH_CLIENT_ORIGIN: string | undefined =
   process.env.EXPO_PUBLIC_OAUTH_CLIENT_ORIGIN
 
 /**
- * Scopes we request. `atproto` is mandatory; `transition:generic` grants the
- * broad repo access this app needs, and `transition:chat.bsky` covers DMs.
+ * The permissions the sign-in screen asks for, one per entry.
+ *
+ * Ask only for what the app uses. Never request `transition:generic`: it lets
+ * the app write any record type, which includes data other atproto apps keep
+ * in the same account (for example Tangled's SSH keys). The two `include:`
+ * entries are Bluesky's published permission sets; everything they leave out
+ * is listed explicitly.
+ *
+ * Adding a call to a new XRPC method, a new record type, a new upload type or
+ * a new proxied service means adding it here, or it fails with a scope error.
+ * `oauthScope` in `bskyweb/cmd/bskyweb/server.go` must stay identical to the
+ * production value; `oauthScope.test.ts` checks this.
  */
-export const OAUTH_SCOPE = 'atproto transition:generic transition:chat.bsky'
+const OAUTH_SCOPES = [
+  'atproto',
+  // app.bsky.* calls through the appview, and app.bsky.* record writes
+  `include:app.bsky.authFullApp?aud=${BLUESKY_PROXY_DID}%23bsky_appview`,
+  // DMs and group chats, plus the chat declaration record
+  `include:chat.bsky.authFullChatClient?aud=${CHAT_PROXY_DID}%23bsky_chat`,
+  // Atmosphere tab methods that Bluesky's permission set does not list yet
+  `rpc?lxm=app.bsky.unspecced.getAtmosphereApps&lxm=app.bsky.unspecced.getAtmosphereExploreTab&lxm=app.bsky.unspecced.getAtmosphereRecommendedActivity&lxm=app.bsky.unspecced.getAtmosphereRecordViews&aud=${BLUESKY_PROXY_DID}%23bsky_appview`,
+  /*
+   * Preferences are answered by the account host, which checks them against
+   * its own default appview. That is not Bluesky's on every host.
+   */
+  'rpc?lxm=app.bsky.actor.getPreferences&lxm=app.bsky.actor.putPreferences&aud=*',
+  /*
+   * Feed interactions and the Sparkable feed's agreement check. Interactions
+   * also go to other custom feeds, so the audience can't be fixed.
+   */
+  'rpc?lxm=app.bsky.feed.sendInteractions&lxm=cc.sparkable.feed.getAgreement&aud=*',
+  /*
+   * Service tokens for age assurance and video upload. These name a plain DID
+   * as the audience, which only `*` can match.
+   */
+  'rpc?lxm=app.bsky.ageassurance.begin&lxm=app.bsky.video.getUploadLimits&lxm=com.atproto.repo.uploadBlob&aud=*',
+  // Reports, appeals and the moderation inbox, sent to whichever labeler applies
+  'rpc?lxm=com.atproto.moderation.createReport&lxm=tools.ozone.inbox.appealActionedSubject&lxm=tools.ozone.inbox.getAccountStatus&lxm=tools.ozone.inbox.getActionedSubject&lxm=tools.ozone.inbox.getNotificationPreferences&lxm=tools.ozone.inbox.getReport&lxm=tools.ozone.inbox.getUnreadCount&lxm=tools.ozone.inbox.listActionedSubjects&lxm=tools.ozone.inbox.listReports&lxm=tools.ozone.inbox.putNotificationPreferences&lxm=tools.ozone.inbox.updateSeen&aud=*',
+  // Sparkable reactions, and the Germ DM link on profiles
+  'repo?collection=cc.sparkable.feed.reaction&collection=com.germnetwork.declaration',
+  // Post images, avatars, link and GIF thumbnails, and video captions
+  'blob?accept=image/*&accept=text/vtt',
+  // Show and verify the account email
+  'account:email?action=manage',
+  // Deactivate the account
+  'account:status?action=manage',
+  // Change the handle
+  'identity:handle',
+]
+
+export const OAUTH_SCOPE = OAUTH_SCOPES.join(' ')
 
 /**
  * Resolves the origin to use for OAuth.
