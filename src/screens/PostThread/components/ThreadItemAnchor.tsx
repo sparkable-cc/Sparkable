@@ -58,6 +58,7 @@ import * as Skele from '#/components/Skeleton'
 import {Text} from '#/components/Typography'
 import {WhoCanReply} from '#/components/WhoCanReply'
 import {Features, useAnalytics} from '#/analytics'
+import {FeedBadge} from '#/features/feedBadge'
 import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {HiddenRow} from '#/features/feedRatings/Controls'
 import {
@@ -304,6 +305,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
             },
             isRoot && [a.pt_lg],
           ]}>
+          <FeedBadge large uri={post.uri} style={a.pb_sm} />
           <View style={[a.flex_row, a.gap_md, a.pb_md]}>
             <View collapsable={false}>
               <PreviewableUserAvatar

@@ -18,7 +18,6 @@ import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {
   feedRatingsConnected,
-  useFeedRatingsAgreedDay,
   useFeedRatingsAgreementQuery,
   useFeedRatingsMutation,
 } from '#/features/feedRatings/api'
@@ -171,9 +170,8 @@ function Agreed({
   pending: boolean
   onWithdraw: () => void
 }) {
-  const {t, i18n} = useLingui()
+  const {t} = useLingui()
   const theme = useTheme()
-  const day = useFeedRatingsAgreedDay()
   return (
     <View
       style={[
@@ -195,13 +193,7 @@ function Agreed({
         ]}>
         <Check width={16} fill={theme.atoms.text_contrast_medium.color} />
         <Text style={[a.font_semi_bold, theme.atoms.text_contrast_medium]}>
-          <Trans>Agreed on</Trans>{' '}
-          {day
-            ? i18n.date(new Date(day + 'T00:00:00Z'), {
-                dateStyle: 'medium',
-                timeZone: 'UTC',
-              })
-            : '—'}
+          <Trans>Agreed</Trans>
         </Text>
       </View>
       <Button
@@ -416,8 +408,8 @@ function DialogInner({
         </Text>
         <Text style={body}>
           <Trans>
-            Everything Sparkable kept from your ratings is deleted for good. It
-            can’t be brought back.
+            We stop using your ratings and delete them from our active database
+            right away. Copies may remain in backups for up to 7 days.
           </Trans>
         </Text>
         <Text style={body}>

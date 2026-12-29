@@ -67,13 +67,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       },
       labelDefs,
     }
-  }, [
-    userDid,
-    labelDefs,
-    moderationPrefs,
-    hiddenPosts,
-    feedRatingsHiddenPosts,
-  ])
+  }, [userDid, labelDefs, moderationPrefs, hiddenPosts, feedRatingsHiddenPosts])
 
   return (
     <moderationOptsContext.Provider value={value}>

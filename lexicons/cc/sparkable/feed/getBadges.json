@@ -1,0 +1,28 @@
+{
+  "lexicon": 1,
+  "id": "cc.sparkable.feed.getBadges",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Every post with the badge \"Appreciated by people with different perspectives\". Public, no login. Served by the Sparkable Feed service.",
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["posts", "everywhere"],
+          "properties": {
+            "posts": {
+              "type": "array",
+              "items": {"type": "string", "format": "at-uri"},
+              "description": "Original posts only, never replies or quotes."
+            },
+            "everywhere": {
+              "type": "boolean",
+              "description": "Whether to show the badge outside the Sparkable feed too."
+            }
+          }
+        }
+      }
+    }
+  }
+}
