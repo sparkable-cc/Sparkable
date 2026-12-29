@@ -408,8 +408,8 @@ function DialogInner({
         </Text>
         <Text style={body}>
           <Trans>
-            Everything Sparkable kept from your ratings is deleted for good. It
-            can’t be brought back.
+            We stop using your ratings and delete them from our active database
+            right away. Copies may remain in backups for up to 7 days.
           </Trans>
         </Text>
         <Text style={body}>

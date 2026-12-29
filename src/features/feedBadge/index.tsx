@@ -46,6 +46,8 @@ export function useFeedBadgesQuery() {
       }
     },
     staleTime: STALE.HOURS.ONE,
+    refetchInterval: STALE.HOURS.ONE,
+    gcTime: STALE.HOURS.ONE,
     enabled: Boolean(SPARKABLE_FEED_DID),
   })
 }

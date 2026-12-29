@@ -54,11 +54,13 @@ export function useFeedRatingsAgreementQuery() {
   return useQuery({
     queryKey: agreementKey(did),
     queryFn: async () => {
-      const {agreed} = await client.call(
+      const result = await client.call(
         cc.sparkable.feed.getAgreement,
         {},
         {service: `${SPARKABLE_FEED_DID!}#bsky_fg`},
       )
+      const agreed =
+        result.agreed && result.explainer === FEED_RATINGS_EXPLAINER
       if (did && !agreed) clearRatings(did)
       return agreed
     },
